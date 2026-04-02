@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AI-Powered Supply Chain Disruption Predictor & Route Optimizer - Real-time monitoring, predictive analytics, and intelligent route optimization for modern supply chains.">
+    <title>ChainGuard AI — Supply Chain Intelligence</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        /* Critical inline styles for first paint */
+        .initial-loader {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #0a0e1a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.5s;
+        }
+        .initial-loader.hidden { opacity: 0; pointer-events: none; }
+        .loader-ring {
+            width: 60px; height: 60px;
+            border: 3px solid rgba(71, 85, 105, 0.3);
+            border-top-color: #3b82f6;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        .loader-text {
+            margin-top: 16px;
+            color: #94a3b8;
+            font-family: 'Inter', sans-serif;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Initial Loader -->
+    <div class="initial-loader" id="initial-loader">
+        <div class="loader-ring"></div>
+        <div class="loader-text">Initializing ChainGuard AI...</div>
+    </div>
+
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <div class="navbar-logo">🛡️</div>
+            <div>
+                <div class="navbar-title">ChainGuard AI</div>
+                <div class="navbar-subtitle">Supply Chain Intelligence Platform</div>
+            </div>
+        </div>
+        <div class="navbar-status">
+            <div class="status-indicator">
+                <span class="status-dot"></span>
+                System Online
+            </div>
+            <span class="last-update" id="last-update">--:--:--</span>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+
+        <!-- Tab Navigation -->
+        <div class="tab-nav">
+            <button class="tab-btn active" data-tab="overview">
+                <span class="tab-icon">📊</span> Overview
+            </button>
+            <button class="tab-btn" data-tab="map">
+                <span class="tab-icon">🗺️</span> Live Map
+            </button>
+            <button class="tab-btn" data-tab="shipments">
+                <span class="tab-icon">📦</span> Shipments
+            </button>
+            <button class="tab-btn" data-tab="predictions">
+                <span class="tab-icon">🤖</span> AI Predictions
+            </button>
+            <button class="tab-btn" data-tab="disruptions">
+                <span class="tab-icon">⚠️</span> Disruptions
+                <span class="tab-badge" id="disruption-badge">0</span>
+            </button>
+            <button class="tab-btn" data-tab="optimizer">
+                <span class="tab-icon">🔀</span> Route Optimizer
+            </button>
+            <button class="tab-btn" data-tab="analytics">
+                <span class="tab-icon">📈</span> Analytics
+            </button>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- TAB: Overview                               -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div class="tab-content active" id="tab-overview">
+
+            <!-- KPI Cards -->
+            <div class="kpi-grid">
+                <div class="kpi-card blue">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Total Shipments</span>
+                        <span class="kpi-icon">📦</span>
+                    </div>
+                    <div class="kpi-value blue" id="kpi-total">0</div>
+                    <div class="kpi-change positive">↑ Active tracking</div>
+                </div>
+                <div class="kpi-card cyan">
+                    <div class="kpi-header">
+                        <span class="kpi-label">In Transit</span>
+                        <span class="kpi-icon">🚢</span>
+                    </div>
+                    <div class="kpi-value cyan" id="kpi-transit">0</div>
+                    <div class="kpi-change positive">Live monitoring</div>
+                </div>
+                <div class="kpi-card red">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Delayed</span>
+                        <span class="kpi-icon">⏱️</span>
+                    </div>
+                    <div class="kpi-value red" id="kpi-delayed">0</div>
+                    <div class="kpi-change negative">Needs attention</div>
+                </div>
+                <div class="kpi-card green">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Delivered</span>
+                        <span class="kpi-icon">✅</span>
+                    </div>
+                    <div class="kpi-value green" id="kpi-delivered">0</div>
+                    <div class="kpi-change positive">Completed</div>
+                </div>
+                <div class="kpi-card gold">
+                    <div class="kpi-header">
+                        <span class="kpi-label">On-Time Rate</span>
+                        <span class="kpi-icon">⚡</span>
+                    </div>
+                    <div class="kpi-value gold" id="kpi-ontime">0%</div>
+                    <div class="kpi-change positive">Target: 95%</div>
+                </div>
+                <div class="kpi-card purple">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Network Health</span>
+                        <span class="kpi-icon">💚</span>
+                    </div>
+                    <div class="kpi-value purple" id="kpi-health">0%</div>
+                    <div class="kpi-change positive">AI Score</div>
+                </div>
+            </div>
+
+            <!-- Overview Grid -->
+            <div class="dashboard-grid">
+                <!-- Map Preview -->
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-header">
+                        <span class="card-title"><span class="card-title-icon">🗺️</span> Global Supply Chain Network</span>
+                        <div class="card-actions">
+                            <button class="btn btn-sm btn-primary" onclick="document.querySelector('[data-tab=map]').click()">Full Map →</button>
+                        </div>
+                    </div>
+                    <div class="card-body no-padding">
+                        <div class="map-container" style="height:380px;">
+                            <div id="main-map"></div>
+                            <div class="map-legend">
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background:#10b981"></div>
+                                    Low Risk
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background:#f59e0b"></div>
+                                    Medium Risk
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background:#f97316"></div>
+                                    High Risk
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-dot" style="background:#ef4444"></div>
+                                    Critical
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-line" style="background:#3b82f6"></div>
+                                    Shipment
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <!-- Network Health Gauge -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><span class="card-title-icon">🩺</span> Network Health</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="health-gauge">
+                            <div class="gauge-container">
+                                <svg class="gauge-svg" viewBox="0 0 160 160">
+                                    <circle class="gauge-bg" cx="80" cy="80" r="65" />
+                                    <circle class="gauge-fill" id="gauge-fill" cx="80" cy="80" r="65"
+                                            stroke-dasharray="408.4" stroke-dashoffset="408.4" />
+                                </svg>
+                                <div class="gauge-value">
+                                    <div class="gauge-number" id="gauge-number">0</div>
+                                    <div class="gauge-label">Health</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="risk-distribution">
+                            <div class="risk-dist-item">
+                                <div class="risk-dist-count" style="color:var(--accent-green)" id="risk-low">0</div>
+                                <div class="risk-dist-label">Low</div>
+                            </div>
+                            <div class="risk-dist-item">
+                                <div class="risk-dist-count" style="color:var(--accent-yellow)" id="risk-medium">0</div>
+                                <div class="risk-dist-label">Medium</div>
+                            </div>
+                            <div class="risk-dist-item">
+                                <div class="risk-dist-count" style="color:var(--accent-orange)" id="risk-high">0</div>
+                                <div class="risk-dist-label">High</div>
+                            </div>
+                            <div class="risk-dist-item">
+                                <div class="risk-dist-count" style="color:var(--accent-red)" id="risk-critical">0</div>
+                                <div class="risk-dist-label">Critical</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Active Alerts -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><span class="card-title-icon">🔔</span> Live Alerts</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="alerts-list" id="alerts-list">
+                            <div class="loading">
+                                <div class="loading-spinner"></div>
+                                <span class="loading-text">Loading alerts...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-grid">
+                <!-- Bottlenecks -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><span class="card-title-icon">🚧</span> Bottleneck Detection</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="bottleneck-list" id="bottleneck-list">
+                            <div class="loading">
+                                <div class="loading-spinner"></div>
+                                <span class="loading-text">Analyzing bottlenecks...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Route Risk Chart -->
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><span class="card-title-icon">📊</span> Route Risk Assessment</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container tall">
+                            <canvas id="route-risk-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- TAB: Live Map                               -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div class="tab-content" id="tab-map">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title"><span class="card-title-icon">🗺️</span> Global Supply Chain Network — Live View</span>
+                    <div class="card-actions">
+                        <span style="font-size:12px;color:var(--text-muted);">Click on markers for details</span>
+                    </div>
+                </div>
+                <div class="card-body no-padding">
+                    <div style="height:calc(100vh - 240px);min-height:500px;position:relative;">
+                        <!-- Map reuses #main-map -->
+                        <div class="map-legend" style="bottom:12px;left:12px;">
+                            <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div> Low Risk Hub</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div> Medium Congestion</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> High Congestion</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div> In Transit</div>
+                            <div class="legend-item"><div class="legend-dot" style="background:#ef4444;opacity:0.3;width:20px;border-radius:4px;"></div> Disruption Zone</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- TAB: Shipments                              -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div class="tab-content" id="tab-shipments">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title"><span class="card-title-icon">📦</span> All Shipments</span>
+                    <div class="card-actions">
+                        <span style="font-size:12px;color:var(--text-muted);">Click a row for AI analysis</span>
+                    </div>
+                </div>
+                <div class="card-body no-padding">
+                    <div class="shipment-table-wrapper">
+                        <table class="data-table" id="shipment-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Route</th>
+                                    <th>Cargo</th>
+                                    <th>Carrier</th>
+                                    <th>Status</th>
+                                    <th>Progress</th>
+                                    <th>Risk</th>
+                                    <th>ETA</th>
+                                    <th>Delay</th>
+                                </tr>
+                            </thead>
+                            <tbody id="shipment-tbody">
+                                <tr><td colspan="9" class="loading"><div class="loading-spinner"></div></td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- TAB: AI Predictions                         -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div class="tab-content" id="tab-predictions">
+            <div class="dashboard-grid">
+                <div class="card" style="grid-column: span 2;">
+                    <div class="card-header">
+                        <span class="card-title"><span class="card-title-icon">🤖</span> AI Disruption Forecast — Next 24 Hours</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="prediction-info">
+                            <div class="prediction-stat">
+                                <div class="prediction-stat-value" style="color:var(--accent-blue)" id="overall-risk">0</div>
+                                <div class="prediction-stat-label">Overall Risk Score</div>
+                            </div>
+                            <div class="prediction-stat">
+                                <div class="prediction-stat-value" style="color:var(--accent-red)" id="max-risk">0</div>
+                                <div class="prediction-stat-label">Maximum Risk Score</div>
+                            </div>
+                        </div>
+                        <div class="chart-container tall">
+                            <canvas id="prediction-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- TAB: Disruptions                            -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div class="tab-content" id="tab-disruptions">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title"><span class="card-title-icon">⚠️</span> Active Disruptions</span>
+                </div>
+                <div class="card-body">
+                    <div class="disruption-grid" id="disruption-grid">
+                        <div class="loading">
+                            <div class="loading-spinner"></div>
+                            <span class="loading-text">Scanning for disruptions...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- TAB: Route Optimizer                        -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div class="tab-content" id="tab-optimizer">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title"><span class="card-title-icon">🔀</span> AI Route Optimizer</span>
+                    <span style="font-size:12px;color:var(--text-muted);">Powered by Dijkstra's Algorithm with disruption-aware routing</span>
+                </div>
+                <div class="card-body">
+                    <div class="optimizer-panel">
+                        <div class="optimizer-form">
+                            <div class="form-group">
+                                <label class="form-label">Origin Hub</label>
+                                <select class="form-select" id="opt-origin">
+                                    <option value="">Select Origin...</option>
+                                    <option value="Shanghai">🇨🇳 Shanghai</option>
+                                    <option value="Singapore">🇸🇬 Singapore</option>
+                                    <option value="Rotterdam">🇳🇱 Rotterdam</option>
+                                    <option value="Los Angeles">🇺🇸 Los Angeles</option>
+                                    <option value="Dubai">🇦🇪 Dubai</option>
+                                    <option value="Mumbai">🇮🇳 Mumbai</option>
+                                    <option value="Hamburg">🇩🇪 Hamburg</option>
+                                    <option value="New York">🇺🇸 New York</option>
+                                    <option value="Tokyo">🇯🇵 Tokyo</option>
+                                    <option value="Sao Paulo">🇧🇷 Sao Paulo</option>
+                                    <option value="London">🇬🇧 London</option>
+                                    <option value="Chicago">🇺🇸 Chicago</option>
+                                    <option value="Sydney">🇦🇺 Sydney</option>
+                                    <option value="Nairobi">🇰🇪 Nairobi</option>
+                                    <option value="Istanbul">🇹🇷 Istanbul</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label">Destination Hub</label>
+                                <select class="form-select" id="opt-destination">
+                                    <option value="">Select Destination...</option>
+                                    <option value="Shanghai">🇨🇳 Shanghai</option>
+                                    <option value="Singapore">🇸🇬 Singapore</option>
+                                    <option value="Rotterdam">🇳🇱 Rotterdam</option>
+                                    <option value="Los Angeles">🇺🇸 Los Angeles</option>
+                                    <option value="Dubai">🇦🇪 Dubai</option>
+                                    <option value="Mumbai">🇮🇳 Mumbai</option>
+                                    <option value="Hamburg">🇩🇪 Hamburg</option>
+                                    <option value="New York">🇺🇸 New York</option>
+                                    <option value="Tokyo">🇯🇵 Tokyo</option>
+                                    <option value="Sao Paulo">🇧🇷 Sao Paulo</option>
+                                    <option value="London">🇬🇧 London</option>
+                                    <option value="Chicago">🇺🇸 Chicago</option>
+                                    <option value="Sydney">🇦🇺 Sydney</option>
+                                    <option value="Nairobi">🇰🇪 Nairobi</option>
+                                    <option value="Istanbul">🇹🇷 Istanbul</option>
+                                </select>
+                            </div>
+                            <button class="btn btn-primary" onclick="optimizeRoute()">
+                                🚀 Optimize Route
+                            </button>
+                            <div style="margin-top:16px;padding:14px;background:rgba(59,130,246,0.08);border-radius:var(--radius-sm);border:1px solid rgba(59,130,246,0.2);">
+                                <div style="font-size:12px;color:var(--accent-blue);font-weight:600;margin-bottom:6px;">💡 How it works</div>
+                                <div style="font-size:11px;color:var(--text-muted);line-height:1.6;">
+                                    The optimizer evaluates multiple criteria: transit time, cost, and disruption risk. 
+                                    It factors in active disruptions and uses Dijkstra's algorithm for optimal pathfinding.
+                                </div>
+                            </div>
+                        </div>
+                        <div id="route-results">
+                            <div class="empty-state" style="padding:80px 20px;">
+                                <span class="empty-icon">🔀</span>
+                                <p class="empty-text">Select origin and destination, then click "Optimize Route" to find the best paths</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ═══════════════════════════════════════════ -->
+        <!-- TAB: Analytics                              -->
+        <!-- ═══════════════════════════════════════════ -->
+        <div class="tab-content" id="tab-analytics">
+            <div class="dashboard-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><span class="card-title-icon">📈</span> On-Time Delivery Rate (30 Days)</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="ontime-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title"><span class="card-title-icon">📉</span> Disruptions & Delays Trend</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="chart-container">
+                            <canvas id="disruption-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr);">
+                <div class="kpi-card blue">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Avg Delay</span>
+                        <span class="kpi-icon">⏱️</span>
+                    </div>
+                    <div class="kpi-value blue" id="kpi-delay">0h</div>
+                </div>
+                <div class="kpi-card red">
+                    <div class="kpi-header">
+                        <span class="kpi-label">At-Risk Value</span>
+                        <span class="kpi-icon">💰</span>
+                    </div>
+                    <div class="kpi-value red" id="kpi-risk-value">$0</div>
+                </div>
+                <div class="kpi-card green">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Routes Monitored</span>
+                        <span class="kpi-icon">🛤️</span>
+                    </div>
+                    <div class="kpi-value green">20</div>
+                </div>
+                <div class="kpi-card purple">
+                    <div class="kpi-header">
+                        <span class="kpi-label">Hubs Active</span>
+                        <span class="kpi-icon">🏢</span>
+                    </div>
+                    <div class="kpi-value purple">15</div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Shipment Detail Modal -->
+    <div class="modal-overlay" id="shipment-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title" id="modal-title">Shipment Details</span>
+                <button class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <div class="loading">
+                    <div class="loading-spinner"></div>
+                    <span class="loading-text">Loading shipment data...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+    <script>
+        // Hide initial loader
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                document.getElementById('initial-loader').classList.add('hidden');
+            }, 800);
+        });
+    </script>
+</body>
+</html>
